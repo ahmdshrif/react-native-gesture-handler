@@ -263,9 +263,12 @@ export default class PanGestureHandler extends GestureHandler {
 
     super.onPointerUp(event);
     if (this.state === State.ACTIVE) {
-      const lastCoords = this.tracker.getAbsoluteCoordsAverage();
-      this.lastX = lastCoords.x;
-      this.lastY = lastCoords.y;
+      // Track the release like Android does, so a pointer that has stopped
+      // before being released ends with no velocity.
+      this.tracker.track(event);
+
+      this.updateLastCoords();
+      this.updateVelocity(event.pointerId);
     }
 
     this.tracker.removeFromTracker(event.pointerId);

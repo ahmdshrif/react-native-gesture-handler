@@ -62,7 +62,11 @@ function wheelEvent(): AdaptedEvent {
   };
 }
 
-function pointerEvent(eventType: EventTypes, y: number): AdaptedEvent {
+function pointerEvent(
+  eventType: EventTypes,
+  y: number,
+  time = 0
+): AdaptedEvent {
   return {
     x: 20,
     y,
@@ -71,7 +75,7 @@ function pointerEvent(eventType: EventTypes, y: number): AdaptedEvent {
     pointerId: 0,
     eventType,
     pointerType: PointerType.MOUSE,
-    time: 0,
+    time,
   };
 }
 
@@ -416,5 +420,46 @@ describe('PanGestureHandler pointer leaving and entering the view', () => {
     handler.pointerLeave(pointerEvent(EventTypes.LEAVE, 320));
 
     expect(handler.state).toBe(State.CANCELLED);
+  });
+});
+
+describe('PanGestureHandler velocity on release', () => {
+  // Drags the pointer 160px down in 48ms, then releases it at `releaseTime`.
+  function dragAndRelease(releaseTime: number) {
+    const handler = createHandler();
+    const ends: { velocityY: unknown; translationY: unknown }[] = [];
+
+    handler.sendEvent = jest.fn((newState: State) => {
+      if (newState === State.END) {
+        const { velocityY, translationY } = handler.nativeEvent();
+        ends.push({ velocityY, translationY });
+      }
+    });
+
+    handler.setGestureConfig({ enabled: true, minDist: 0 });
+    handler.pointerDown(pointerEvent(EventTypes.DOWN, 20, 0));
+    handler.pointerMove(pointerEvent(EventTypes.MOVE, 73, 16));
+    handler.pointerMove(pointerEvent(EventTypes.MOVE, 127, 32));
+    handler.pointerMove(pointerEvent(EventTypes.MOVE, 180, 48));
+    expect(handler.state).toBe(State.ACTIVE);
+
+    handler.pointerUp(pointerEvent(EventTypes.UP, 180, releaseTime));
+
+    expect(ends).toHaveLength(1);
+    return ends[0];
+  }
+
+  test('a release right after the last move keeps the velocity of the drag', () => {
+    const { velocityY, translationY } = dragAndRelease(48);
+
+    expect(velocityY).toBeGreaterThan(3000);
+    expect(translationY).toBe(160);
+  });
+
+  test('a release after the pointer has stopped reports no velocity', () => {
+    const { velocityY, translationY } = dragAndRelease(548);
+
+    expect(velocityY).toBe(0);
+    expect(translationY).toBe(160);
   });
 });
