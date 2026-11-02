@@ -10,6 +10,7 @@ import {
   InterceptingGestureDetector,
   useTapGesture,
 } from '../index';
+import * as utils from '../utils';
 import { VirtualDetector } from '../v3/detectors/VirtualDetector/VirtualDetector';
 
 jest.mock('react-native-worklets', () =>
@@ -233,6 +234,15 @@ describe('Sharing a gesture across detectors', () => {
 });
 
 describe('Check if descendant of root view', () => {
+  // The check is skipped under Jest, so pretend to run outside of it.
+  beforeEach(() => {
+    jest.spyOn(utils, 'isTestEnv').mockReturnValue(false);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   test('gesture detector', () => {
     function GestureDetectorNoRootView() {
       const tap = useTapGesture({});
@@ -275,5 +285,46 @@ describe('Check if descendant of root view', () => {
     expect(() => render(<GestureDetectorNoRootView />)).toThrow(
       'GestureDetector must be used as a descendant of GestureHandlerRootView. Otherwise the gestures will not be recognized. See https://docs.swmansion.com/react-native-gesture-handler/docs/fundamentals/installation for more details.'
     );
+  });
+});
+
+describe('Root view check in test environment', () => {
+  test('gesture detector', () => {
+    function GestureDetectorNoRootView() {
+      const tap = useTapGesture({});
+      return (
+        <GestureDetector gesture={tap}>
+          <View />
+        </GestureDetector>
+      );
+    }
+
+    expect(() => render(<GestureDetectorNoRootView />)).not.toThrow();
+  });
+
+  test('intercepting detector', () => {
+    function GestureDetectorNoRootView() {
+      const tap = useTapGesture({});
+      return (
+        <InterceptingGestureDetector gesture={tap}>
+          <View />
+        </InterceptingGestureDetector>
+      );
+    }
+
+    expect(() => render(<GestureDetectorNoRootView />)).not.toThrow();
+  });
+
+  test('legacy detector', () => {
+    function GestureDetectorNoRootView() {
+      const tap = Gesture.Tap();
+      return (
+        <GestureDetector gesture={tap}>
+          <View />
+        </GestureDetector>
+      );
+    }
+
+    expect(() => render(<GestureDetectorNoRootView />)).not.toThrow();
   });
 });
